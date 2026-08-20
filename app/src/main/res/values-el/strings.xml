@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CMF LangCompat</string>
+    <string name="notification_listener_label">Συμβατότητα ειδοποιήσεων CMF LangCompat</string>
+    <string name="notification_listener_description">Δημιουργεί τοπικά συμβατά αντίγραφα ειδοποιήσεων για προώθηση από το Nothing X.</string>
+</resources>

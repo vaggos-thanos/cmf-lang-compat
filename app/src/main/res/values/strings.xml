@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CMF LangCompat</string>
+    <string name="notification_listener_label">CMF LangCompat notification compatibility</string>
+    <string name="notification_listener_description">Locally creates compatible notification copies for Nothing X forwarding.</string>
+</resources>
