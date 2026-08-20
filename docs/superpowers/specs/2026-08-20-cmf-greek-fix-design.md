@@ -46,13 +46,13 @@ Contact names use Greek transliteration but do not need emoji sanitization unles
 
 `Transliterator` exposes `fun transliterate(input: String): String`. `GreekTransliterator` supports `READABLE` (default) and `LITERAL` modes.
 
-Greek detection recognizes modern characters in Greek and Coptic and Greek Extended blocks, including tonos, dialytika, combined marks, and final sigma. Non-Greek spans—including URLs, numbers, Latin text, punctuation, and emoji—remain byte-for-byte equivalent unless a later emoji policy changes an emoji sequence.
+Greek detection recognizes modern characters in Greek and Coptic and Greek Extended blocks, including tonos, dialytika, combined marks, and final sigma. Unicode normalization is applied only to Greek spans being transliterated. Non-Greek spans—including URLs, numbers, Latin text, punctuation, combining sequences, and emoji—remain byte-for-byte equivalent unless a later emoji policy changes an emoji sequence.
 
 Readable mode is deterministic and applies normalized accents, case-aware character mappings, and ordered digraph/context rules for `ου`, `αι`, `ει`, `οι`, `μπ`, `ντ`, `γκ`, `γγ`, `τσ`, and `τζ`. It produces the required examples such as `Γιώργος -> Giorgos`, `Θανάσης -> Thanasis`, and `Ξέχασα -> Ksechasa`. Literal mode uses a documented near-character mapping without phonetic context rules.
 
 ### Extended grapheme segmentation
 
-Emoji processing operates on Unicode Extended Grapheme Clusters, never individual UTF-16 code units. The implementation uses ICU4J character-boundary segmentation unless a smaller Unicode implementation demonstrably passes the complete conformance-focused test matrix. Java `BreakIterator` is not accepted merely by assumption.
+Emoji processing operates on Unicode Extended Grapheme Clusters, never individual UTF-16 code units. The implementation uses ICU4J character-boundary segmentation unless a smaller Unicode implementation demonstrably passes the complete conformance-focused test matrix. Java `BreakIterator` is not accepted merely by assumption. Segmentation alone does not classify emoji: classification uses ICU Unicode properties/sets including `Extended_Pictographic`, `Regional_Indicator`, `Emoji_Modifier`, variation selectors, keycap bases and enclosing keycap marks. Arbitrary non-emoji grapheme clusters are preserved.
 
 Tests must prove atomic handling of:
 
@@ -103,7 +103,7 @@ Whitespace cleanup is edit-local: it records the range changed by each removed/r
 
 `NotificationFilter` requires the master switch and a selected source package. By default it skips own-package, ongoing foreground service, media, navigation, progress, call, and alarm categories. An advanced setting permits otherwise skipped categories. English-only notifications with no sanitizable emoji are skipped; Greek or policy-relevant emoji content is processed.
 
-The app-selection screen enumerates launchable and recently observed notifying packages, supports search, enable/disable all, and per-app toggles, and permanently excludes CMF Greek Fix itself.
+The app-selection screen enumerates launcher-visible packages plus packages observed by the notification listener, supports search, enable/disable all, and per-app toggles, and permanently excludes CMF Greek Fix itself. The manifest uses scoped package-visibility `<queries>` for launcher activities and never requests `QUERY_ALL_PACKAGES`.
 
 ### Stable clone identity and lifecycle
 
@@ -123,7 +123,9 @@ Contacts functionality is disabled until the user explicitly enables it and gran
 
 `ContactMirrorManager` creates a separate local raw contact containing only structured/transliterated name data, all relevant phone numbers, and practical phone labels. It never writes to or deletes an original contact and never copies notes, addresses, birthdays, photos, or unrelated metadata.
 
-Room stores identifier-only `ContactMirrorMapping` rows from original aggregate contact ID and lookup key to mirror raw-contact ID/contact ID, with sync metadata but no names or phone numbers. A visible `CMF Greek Fix` contacts group is created only where a writable compatible account/group arrangement supports it cleanly; mapping correctness never depends on the group or a visible name prefix.
+Room stores identifier-only `ContactMirrorMapping` rows keyed durably by original `Contacts.LOOKUP_KEY`, with last-resolved aggregate contact ID, mirror raw-contact ID/contact ID, and sync metadata but no names or phone numbers. Reconciliation resolves the current aggregate ID from the lookup key because numeric IDs can change after aggregation or synchronization. A visible `CMF Greek Fix` contacts group is created only where a writable compatible account/group arrangement supports it cleanly; mapping correctness never depends on the group or a visible name prefix.
+
+Mirror raw-contact creation accommodates API-level local-account differences without an `AccountAuthenticator`. On API 30+ it uses the official `RawContacts.getLocalAccountName(context)` and `getLocalAccountType(context)` values where available. On API 26–29 it inserts a compatible null-account local raw contact and verifies provider acceptance/result identity.
 
 After mirror insertion and on each update, the manager queries every raw-contact ID belonging to the original aggregate and writes `ContactsContract.AggregationExceptions.TYPE_KEEP_SEPARATE` between each original raw contact and the mirror raw contact. Provider operations are batched where atomicity is useful. Provider results are verified by re-querying the mirror and its aggregate identity.
 
