@@ -1,4 +1,4 @@
-# CMF Greek Fix P0 Implementation Plan
+# CMF LangCompat P0 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,14 +8,15 @@
 
 **Tech Stack:** Kotlin 2.x, Android Gradle Plugin 8.9.1+, compile/target SDK 36, minSdk 26, Gradle Kotlin DSL, Jetpack Compose Material 3, Coroutines/Flow, DataStore Preferences, Room, ICU4J, JUnit, Robolectric, AndroidX Test.
 
-**Spec:** `docs/superpowers/specs/2026-08-20-cmf-greek-fix-design.md`
+**Spec:** `docs/superpowers/specs/2026-08-20-cmf-lang-compat-design.md`
 
 ## Global Constraints
 
-- Application ID is `com.cmfgreekfix.app`; no `INTERNET`, `QUERY_ALL_PACKAGES`, Bluetooth, accessibility, root, analytics, ads, account, or network capability.
+- Public name is `CMF LangCompat`, repository/project name is `cmf-lang-compat`, application ID/root namespace is `dev.vaggos.cmflangcompat`, and the platform-independent module namespace is `dev.vaggos.cmflangcompat.text`; no `INTERNET`, `QUERY_ALL_PACKAGES`, Bluetooth, accessibility, root, analytics, ads, account, or network capability.
 - Build with installed Android SDK 36 and Build Tools 35.0.0; use Android Studio's bundled JDK 17-compatible runtime for Gradle.
 - UI strings exist in English and Greek; app/device locale selects them; Material 3 supports light and dark themes.
-- Source notifications are never canceled, dismissed, opened, altered, or replaced. CMF Greek Fix notifications are always ignored by the listener.
+- Source notifications are never canceled, dismissed, opened, altered, or replaced. CMF LangCompat notifications are always ignored by the listener.
+- Notification and contact features depend on `TextCompatibilityPipeline`, never directly on `GreekTransliterator`; Greek-specific types remain explicitly named and no other language is implemented.
 - Notification clone identity is a persisted mapping keyed by complete source package plus notification key and allocated from a collision-checked monotonic integer sequence.
 - Greek normalization is scoped to Greek spans only; unrelated text, combining sequences, URLs, punctuation, and emoji are not globally normalized.
 - ICU4J Extended Grapheme Cluster boundaries are paired with Unicode-property classification (`Extended_Pictographic`, `Regional_Indicator`, `Emoji_Modifier`, variation selectors, keycap bases/marks); boundaries alone never imply emoji.
@@ -51,7 +52,7 @@
 
 **Interfaces:**
 - Consumes: installed SDK platforms 34–36, Build Tools 35.0.0, Android Studio JBR.
-- Produces: Gradle projects `:app` and `:text-processing`; Android namespace/application ID `com.cmfgreekfix.app`.
+- Produces: Gradle projects `:app` and `:text-processing`; Android namespace/application ID `dev.vaggos.cmflangcompat`; Kotlin/JVM namespace `dev.vaggos.cmflangcompat.text`.
 
 - [ ] **Step 1: Write the structural verification test**
 
@@ -73,7 +74,7 @@ Use a version catalog with AGP compatible with API 36, the matching Gradle wrapp
 
 ```xml
 <service
-    android:name=".notification.GreekFixNotificationListenerService"
+    android:name=".notification.LangCompatNotificationListenerService"
     android:exported="true"
     android:label="@string/notification_listener_label"
     android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -111,21 +112,21 @@ Expected: success and no prohibited permission match.
 
 ```powershell
 git add .gitignore settings.gradle.kts build.gradle.kts gradle.properties gradle app text-processing
-git commit -m "build: scaffold CMF Greek Fix Android project"
+git commit -m "build: scaffold CMF LangCompat Android project"
 ```
 
 ### Task 2: Greek transliteration engine
 
 **Files:**
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/TransliterationMode.kt`
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/Transliterator.kt`
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/GreekDetector.kt`
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/GreekTransliterator.kt`
-- Create: `text-processing/src/test/kotlin/com/cmfgreekfix/text/GreekTransliteratorTest.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/GreekTransliterationMode.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/TextProcessor.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/GreekDetector.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/GreekTransliterator.kt`
+- Create: `text-processing/src/test/kotlin/dev/vaggos/cmflangcompat/text/GreekTransliteratorTest.kt`
 
 **Interfaces:**
 - Consumes: Kotlin/JVM and `java.text.Normalizer` applied only to detected Greek spans.
-- Produces: `enum class TransliterationMode { READABLE, LITERAL }`; `interface Transliterator { fun transliterate(input: String): String }`; `class GreekTransliterator(mode: TransliterationMode) : Transliterator`; `object GreekDetector { fun containsGreek(input: CharSequence): Boolean }`.
+- Produces: `enum class GreekTransliterationMode { READABLE, LITERAL }`; `fun interface TextProcessor { fun process(input: String): String }`; `class GreekTransliterator(mode: GreekTransliterationMode) : TextProcessor`; `object GreekDetector { fun containsGreek(input: CharSequence): Boolean }`.
 
 - [ ] **Step 1: Write failing detection and required-example tests**
 
@@ -138,7 +139,7 @@ git commit -m "build: scaffold CMF Greek Fix Android project"
     "Ντίνος,Dinos", "Αγγελική,Angeliki", "Ψάχνω,Psachno", "Ξέχασα,Ksechasa"
 )
 fun readableExamples(input: String, expected: String) {
-    assertEquals(expected, GreekTransliterator(READABLE).transliterate(input))
+    assertEquals(expected, GreekTransliterator(READABLE).process(input))
 }
 ```
 
@@ -155,12 +156,12 @@ Expected: compilation failure because the public interfaces do not exist.
 Scan code points to find Greek base characters and attach only their immediately following combining marks to a Greek span. Normalize that span to NFD for accent removal, apply longest-match readable digraph rules before single-letter mappings, preserve word/case context, then append untouched non-Greek substrings directly from the source.
 
 ```kotlin
-interface Transliterator { fun transliterate(input: String): String }
+fun interface TextProcessor { fun process(input: String): String }
 
 class GreekTransliterator(
-    private val mode: TransliterationMode = TransliterationMode.READABLE,
-) : Transliterator {
-    override fun transliterate(input: String): String = transformGreekSpans(input)
+    private val mode: GreekTransliterationMode = GreekTransliterationMode.READABLE,
+) : TextProcessor {
+    override fun process(input: String): String = transformGreekSpans(input)
 }
 ```
 
@@ -180,15 +181,15 @@ git commit -m "feat: add deterministic Greek transliteration"
 ### Task 3: Grapheme-aware emoji classification and sanitization
 
 **Files:**
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/GraphemeSegmenter.kt`
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/IcuGraphemeSegmenter.kt`
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/EmojiClassifier.kt`
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/EmojiMode.kt`
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/EmojiSupport.kt`
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/EmojiSanitizer.kt`
-- Create: `text-processing/src/test/kotlin/com/cmfgreekfix/text/GraphemeSegmenterTest.kt`
-- Create: `text-processing/src/test/kotlin/com/cmfgreekfix/text/EmojiClassifierTest.kt`
-- Create: `text-processing/src/test/kotlin/com/cmfgreekfix/text/EmojiSanitizerTest.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/GraphemeSegmenter.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/IcuGraphemeSegmenter.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/EmojiClassifier.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/EmojiMode.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/EmojiSupport.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/EmojiSanitizer.kt`
+- Create: `text-processing/src/test/kotlin/dev/vaggos/cmflangcompat/text/GraphemeSegmenterTest.kt`
+- Create: `text-processing/src/test/kotlin/dev/vaggos/cmflangcompat/text/EmojiClassifierTest.kt`
+- Create: `text-processing/src/test/kotlin/dev/vaggos/cmflangcompat/text/EmojiSanitizerTest.kt`
 
 **Interfaces:**
 - Consumes: ICU4J `BreakIterator`, `UnicodeSet`, and binary Unicode properties.
@@ -262,15 +263,15 @@ git commit -m "feat: add grapheme-aware emoji sanitization"
 ### Task 4: Text pipeline and persisted settings
 
 **Files:**
-- Create: `text-processing/src/main/kotlin/com/cmfgreekfix/text/WatchTextProcessor.kt`
-- Create: `text-processing/src/test/kotlin/com/cmfgreekfix/text/WatchTextProcessorTest.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/settings/AppSettings.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/settings/SettingsRepository.kt`
-- Create: `app/src/test/java/com/cmfgreekfix/app/settings/SettingsRepositoryTest.kt`
+- Create: `text-processing/src/main/kotlin/dev/vaggos/cmflangcompat/text/TextCompatibilityPipeline.kt`
+- Create: `text-processing/src/test/kotlin/dev/vaggos/cmflangcompat/text/TextCompatibilityPipelineTest.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/settings/CompatibilitySettings.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/settings/SettingsRepository.kt`
+- Create: `app/src/test/java/dev/vaggos/cmflangcompat/settings/SettingsRepositoryTest.kt`
 
 **Interfaces:**
-- Consumes: `GreekTransliterator`, `EmojiSanitizer`, DataStore Preferences.
-- Produces: `class WatchTextProcessor(private val transliterator: Transliterator, private val emojiSanitizer: EmojiSanitizer) { fun process(input: String): String }`; immutable `AppSettings`; `SettingsRepository.settings: Flow<AppSettings>`; `suspend fun setFixerEnabled(Boolean)`, `setTransliterationMode(TransliterationMode)`, `setEmojiMode(EmojiMode)`, `setSelectedPackages(Set<String>)`, `setAdvancedCategories(Boolean)`, `setCloneVisibility(CloneVisibility)`, `markEmojiSupported(String)`, `markEmojiUnsupported(String)`, and `clearEmojiSupport()`.
+- Consumes: ordered `TextProcessor` stages (`GreekTransliterator`, then `EmojiSanitizer`) and DataStore Preferences.
+- Produces: `class TextCompatibilityPipeline(private val processors: List<TextProcessor>) : TextProcessor { override fun process(input: String): String }`; immutable `CompatibilitySettings`; `SettingsRepository.settings: Flow<CompatibilitySettings>`; `suspend fun setFixerEnabled(Boolean)`, `setGreekTransliterationMode(GreekTransliterationMode)`, `setEmojiMode(EmojiMode)`, `setSelectedPackages(Set<String>)`, `setAdvancedCategories(Boolean)`, `setCloneVisibility(CloneVisibility)`, `markEmojiSupported(String)`, `markEmojiUnsupported(String)`, and `clearEmojiSupport()`.
 
 - [ ] **Step 1: Write failing pipeline-order tests**
 
@@ -283,9 +284,9 @@ assertEquals(
 
 Also prove English-only text remains exact, Greek-scoped normalization does not change adjacent Latin combining text, and learned-supported emoji pass through only after transliteration.
 
-- [ ] **Step 2: Verify RED, implement `WatchTextProcessor`, verify GREEN**
+- [ ] **Step 2: Verify RED, implement `TextCompatibilityPipeline`, verify GREEN**
 
-Run: `gradlew.bat :text-processing:test --tests "*WatchTextProcessorTest"`
+Run: `gradlew.bat :text-processing:test --tests "*TextCompatibilityPipelineTest"`
 
 Expected before/after: missing-class failure, then pass.
 
@@ -302,22 +303,22 @@ Run: `gradlew.bat :app:testDebugUnitTest --tests "*SettingsRepositoryTest"`
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add text-processing app/src/main/java/com/cmfgreekfix/app/settings app/src/test/java/com/cmfgreekfix/app/settings
+git add text-processing app/src/main/java/dev/vaggos/cmflangcompat/settings app/src/test/java/dev/vaggos/cmflangcompat/settings
 git commit -m "feat: persist text processing preferences"
 ```
 
 ### Task 5: Defensive notification parser and filter
 
 **Files:**
-- Create: `app/src/main/java/com/cmfgreekfix/app/notification/NotificationModels.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/notification/NotificationParser.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/notification/NotificationFilter.kt`
-- Create: `app/src/test/java/com/cmfgreekfix/app/notification/NotificationParserTest.kt`
-- Create: `app/src/test/java/com/cmfgreekfix/app/notification/NotificationFilterTest.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/notification/NotificationModels.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/notification/NotificationParser.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/notification/NotificationFilter.kt`
+- Create: `app/src/test/java/dev/vaggos/cmflangcompat/notification/NotificationParserTest.kt`
+- Create: `app/src/test/java/dev/vaggos/cmflangcompat/notification/NotificationFilterTest.kt`
 
 **Interfaces:**
-- Consumes: Android `StatusBarNotification`, `Notification`, `Bundle`, current `AppSettings`, Greek detector and emoji classifier.
-- Produces: `ParsedNotification(sourcePackage: String, sourceKey: String, sourceId: Int, sourceTag: String?, postedAt: Long, category: String?, flags: Int, appLabel: String, title: String?, body: String?, subText: String?, summary: String?, conversationTitle: String?, messages: List<ParsedMessage>)`; `ParsedMessage(text: String, sender: String?, timestamp: Long)`; `sealed interface NotificationDecision { data object Process; data class Skip(val reason: SkipReason) }`; `NotificationParser.parse(sbn: StatusBarNotification): ParsedNotification`; `NotificationFilter.evaluate(parsed: ParsedNotification, settings: AppSettings, ownPackage: String): NotificationDecision`.
+- Consumes: Android `StatusBarNotification`, `Notification`, `Bundle`, current `CompatibilitySettings`, Greek detector and emoji classifier.
+- Produces: `ParsedNotification(sourcePackage: String, sourceKey: String, sourceId: Int, sourceTag: String?, postedAt: Long, category: String?, flags: Int, appLabel: String, title: String?, body: String?, subText: String?, summary: String?, conversationTitle: String?, messages: List<ParsedMessage>)`; `ParsedMessage(text: String, sender: String?, timestamp: Long)`; `sealed interface NotificationDecision { data object Process; data class Skip(val reason: SkipReason) }`; `NotificationParser.parse(sbn: StatusBarNotification): ParsedNotification`; `NotificationFilter.evaluate(parsed: ParsedNotification, settings: CompatibilitySettings, ownPackage: String): NotificationDecision`.
 
 - [ ] **Step 1: Write failing parser tests**
 
@@ -345,18 +346,18 @@ Run: `gradlew.bat :app:testDebugUnitTest --tests "*NotificationFilterTest"`
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add app/src/main/java/com/cmfgreekfix/app/notification app/src/test/java/com/cmfgreekfix/app/notification
+git add app/src/main/java/dev/vaggos/cmflangcompat/notification app/src/test/java/dev/vaggos/cmflangcompat/notification
 git commit -m "feat: parse and filter source notifications"
 ```
 
 ### Task 6: Collision-safe persistent clone mapping
 
 **Files:**
-- Create: `app/src/main/java/com/cmfgreekfix/app/data/AppDatabase.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/data/NotificationCloneMapping.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/data/NotificationCloneDao.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/notification/CloneIdentityRepository.kt`
-- Create: `app/src/test/java/com/cmfgreekfix/app/notification/CloneIdentityRepositoryTest.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/data/AppDatabase.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/data/NotificationCloneMapping.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/data/NotificationCloneDao.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/notification/CloneIdentityRepository.kt`
+- Create: `app/src/test/java/dev/vaggos/cmflangcompat/notification/CloneIdentityRepositoryTest.kt`
 
 **Interfaces:**
 - Consumes: Room database transaction support and full `sourcePackage` + `sourceKey`.
@@ -382,19 +383,19 @@ Run: `gradlew.bat :app:testDebugUnitTest --tests "*CloneIdentityRepositoryTest"`
 - [ ] **Step 3: Commit**
 
 ```powershell
-git add app/src/main/java/com/cmfgreekfix/app/data app/src/main/java/com/cmfgreekfix/app/notification/CloneIdentityRepository.kt app/src/test/java/com/cmfgreekfix/app/notification/CloneIdentityRepositoryTest.kt
+git add app/src/main/java/dev/vaggos/cmflangcompat/data app/src/main/java/dev/vaggos/cmflangcompat/notification/CloneIdentityRepository.kt app/src/test/java/dev/vaggos/cmflangcompat/notification/CloneIdentityRepositoryTest.kt
 git commit -m "feat: persist collision-safe clone identities"
 ```
 
 ### Task 7: Notification clone manager and listener lifecycle
 
 **Files:**
-- Create: `app/src/main/java/com/cmfgreekfix/app/notification/NotificationCloneManager.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/notification/GreekFixNotificationListenerService.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/notification/NotificationChannels.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/diagnostics/DiagnosticsRepository.kt`
-- Create: `app/src/test/java/com/cmfgreekfix/app/notification/NotificationCloneManagerTest.kt`
-- Create: `app/src/test/java/com/cmfgreekfix/app/notification/GreekFixNotificationListenerServiceTest.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/notification/NotificationCloneManager.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/notification/LangCompatNotificationListenerService.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/notification/NotificationChannels.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/diagnostics/DiagnosticsRepository.kt`
+- Create: `app/src/test/java/dev/vaggos/cmflangcompat/notification/NotificationCloneManagerTest.kt`
+- Create: `app/src/test/java/dev/vaggos/cmflangcompat/notification/LangCompatNotificationListenerServiceTest.kt`
 
 **Interfaces:**
 - Consumes: parser, filter, text processor factory from current settings, clone identities, `NotificationManagerCompat`/platform manager.
@@ -418,30 +419,30 @@ Use a `SupervisorJob` service scope, snapshot settings for each callback, and ca
 
 - [ ] **Step 5: Run notification tests and commit**
 
-Run: `gradlew.bat :app:testDebugUnitTest --tests "*Notification*" --tests "*GreekFixNotificationListenerServiceTest"`
+Run: `gradlew.bat :app:testDebugUnitTest --tests "*Notification*" --tests "*LangCompatNotificationListenerServiceTest"`
 
 ```powershell
-git add app/src/main/java/com/cmfgreekfix/app/notification app/src/main/java/com/cmfgreekfix/app/diagnostics app/src/test/java/com/cmfgreekfix/app/notification
+git add app/src/main/java/dev/vaggos/cmflangcompat/notification app/src/main/java/dev/vaggos/cmflangcompat/diagnostics app/src/test/java/dev/vaggos/cmflangcompat/notification
 git commit -m "feat: clone notification text without source interference"
 ```
 
 ### Task 8: Bilingual P0 Compose UI and scoped package picker
 
 **Files:**
-- Create: `app/src/main/java/com/cmfgreekfix/app/CmfGreekFixApplication.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/MainActivity.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/ui/CmfGreekFixApp.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/ui/AppViewModel.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/ui/HomeScreen.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/ui/NotificationsScreen.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/ui/SettingsScreen.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/ui/EmojiTestScreen.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/ui/AboutScreen.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/ui/theme/Theme.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/packages/AppPickerRepository.kt`
-- Create: `app/src/main/java/com/cmfgreekfix/app/notification/TestNotificationSender.kt`
-- Create: `app/src/test/java/com/cmfgreekfix/app/packages/AppPickerRepositoryTest.kt`
-- Create: `app/src/androidTest/java/com/cmfgreekfix/app/ui/P0NavigationTest.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/CmfLangCompatApplication.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/MainActivity.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/ui/CmfLangCompatApp.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/ui/AppViewModel.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/ui/HomeScreen.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/ui/NotificationsScreen.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/ui/SettingsScreen.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/ui/EmojiTestScreen.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/ui/AboutScreen.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/ui/theme/Theme.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/packages/AppPickerRepository.kt`
+- Create: `app/src/main/java/dev/vaggos/cmflangcompat/notification/TestNotificationSender.kt`
+- Create: `app/src/test/java/dev/vaggos/cmflangcompat/packages/AppPickerRepositoryTest.kt`
+- Create: `app/src/androidTest/java/dev/vaggos/cmflangcompat/ui/P0NavigationTest.kt`
 - Modify: `app/src/main/res/values/strings.xml`
 - Modify: `app/src/main/res/values-el/strings.xml`
 
@@ -521,15 +522,15 @@ Use `apkanalyzer manifest permissions app/build/outputs/apk/debug/app-debug.apk`
 
 - [ ] **Step 5: Run connected tests and smoke the emulator when available**
 
-Start `Medium_Phone_API_35`, wait for boot, run `gradlew.bat connectedDebugAndroidTest`, install the APK, launch `com.cmfgreekfix.app/.MainActivity`, and capture evidence that Home, Notifications, Settings, Emoji Test, and About open without crashes. Notification-listener grant and watch forwarding still require user/physical-device interaction and must be reported as such.
+Start `Medium_Phone_API_35`, wait for boot, run `gradlew.bat connectedDebugAndroidTest`, install the APK, launch `dev.vaggos.cmflangcompat/.MainActivity`, and capture evidence that Home, Notifications, Settings, Emoji Test, and About open without crashes. Notification-listener grant and watch forwarding still require user/physical-device interaction and must be reported as such.
 
 - [ ] **Step 6: Commit the verified P0 milestone**
 
 ```powershell
 git add README.md docs app text-processing
-git commit -m "docs: verify CMF Greek Fix P0"
+git commit -m "docs: verify CMF LangCompat P0"
 ```
 
 - [ ] **Step 7: Stop at the P0 gate and create the P1 plan**
 
-Record exact `test`, `lint`, `assembleDebug`, connected-test, emulator, and APK results. Only after the first three commands pass, write `docs/superpowers/plans/2026-08-20-cmf-greek-fix-p1.md` covering contacts lookup-key reconciliation, API 30+ official local-account values, API 26–29 null-account fallback, mirror CRUD, `KEEP_SEPARATE`, selection UI, and provider/instrumentation verification.
+Record exact `test`, `lint`, `assembleDebug`, connected-test, emulator, and APK results. Only after the first three commands pass, write `docs/superpowers/plans/2026-08-20-cmf-lang-compat-p1.md` covering contacts lookup-key reconciliation through `TextCompatibilityPipeline`, API 30+ official local-account values, API 26–29 null-account fallback, mirror CRUD, `KEEP_SEPARATE`, selection UI, and provider/instrumentation verification.

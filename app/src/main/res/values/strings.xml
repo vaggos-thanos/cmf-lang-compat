@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CMF LangCompat</string>
+    <string name="notification_listener_label">CMF LangCompat notification compatibility</string>
+    <string name="notification_listener_description">Locally creates compatible notification copies for Nothing X forwarding.</string>
+    <string name="home">Home</string>
+    <string name="notifications">Notifications</string>
+    <string name="contacts">Contacts</string>
+    <string name="settings">Settings</string>
+    <string name="about">About</string>
+    <string name="notification_access">Notification Access</string>
+    <string name="allow_notifications">Allow notification posting</string>
+    <string name="send_greek_test">Send Greek Test Notification</string>
+    <string name="search_apps">Search apps</string>
+    <string name="fixer_enabled">Notification compatibility enabled</string>
+    <string name="local_privacy_summary">All text processing happens locally. CMF LangCompat has no network access.</string>
+    <string name="nothing_x_setup">Nothing X remains the sole watch-management app. Select CMF LangCompat notifications in Nothing X for watch forwarding.</string>
+    <string name="emoji_test_warning">Phone rendering does not prove that an emoji works on CMF Watch 3 Pro.</string>
+    <string name="contacts_p1_message">Greek contact-name mirrors are implemented after the verified P0 notification gate.</string>
+    <string name="greek_mode_readable">Greek transliteration: readable mode</string>
+    <string name="emoji_safe_default">Emoji policy: safely replace or remove unconfirmed sequences.</string>
+    <string name="project_description">CMF LangCompat is an unofficial, local-only Android compatibility layer that improves unsupported language characters and emoji when using CMF watches with Nothing X. Initial support targets Greek text and CMF Watch 3 Pro.</string>
+    <string name="unofficial_disclaimer">Unofficial project. Not affiliated with Nothing or CMF.</string>
+    <string name="local_only_detail">All processing happens locally. The app requests no network access.</string>
+    <string name="nothing_x_role">Nothing X remains the sole watch-management application. CMF LangCompat does not connect directly to the watch.</string>
+    <string name="tested_target">Initial tested target: CMF Watch 3 Pro. Initial language compatibility feature: Greek.</string>
+</resources>

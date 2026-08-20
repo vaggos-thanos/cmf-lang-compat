@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CMF LangCompat</string>
+    <string name="notification_listener_label">Συμβατότητα ειδοποιήσεων CMF LangCompat</string>
+    <string name="notification_listener_description">Δημιουργεί τοπικά συμβατά αντίγραφα ειδοποιήσεων για προώθηση από το Nothing X.</string>
+    <string name="home">Αρχική</string>
+    <string name="notifications">Ειδοποιήσεις</string>
+    <string name="contacts">Επαφές</string>
+    <string name="settings">Ρυθμίσεις</string>
+    <string name="about">Σχετικά</string>
+    <string name="notification_access">Πρόσβαση στις ειδοποιήσεις</string>
+    <string name="allow_notifications">Να επιτρέπεται η δημοσίευση ειδοποιήσεων</string>
+    <string name="send_greek_test">Αποστολή ελληνικής δοκιμαστικής ειδοποίησης</string>
+    <string name="search_apps">Αναζήτηση εφαρμογών</string>
+    <string name="fixer_enabled">Η συμβατότητα ειδοποιήσεων είναι ενεργή</string>
+    <string name="local_privacy_summary">Όλη η επεξεργασία κειμένου γίνεται τοπικά. Το CMF LangCompat δεν έχει πρόσβαση στο δίκτυο.</string>
+    <string name="nothing_x_setup">Το Nothing X παραμένει η μοναδική εφαρμογή διαχείρισης του ρολογιού. Επιλέξτε τις ειδοποιήσεις του CMF LangCompat στο Nothing X.</string>
+    <string name="emoji_test_warning">Η εμφάνιση στο τηλέφωνο δεν αποδεικνύει ότι ένα emoji λειτουργεί στο CMF Watch 3 Pro.</string>
+    <string name="contacts_p1_message">Τα αντίγραφα ελληνικών ονομάτων επαφών υλοποιούνται μετά την επαλήθευση του P0.</string>
+    <string name="greek_mode_readable">Ελληνική μεταγραφή: ευανάγνωστη λειτουργία</string>
+    <string name="emoji_safe_default">Πολιτική emoji: ασφαλής αντικατάσταση ή αφαίρεση μη επιβεβαιωμένων ακολουθιών.</string>
+    <string name="project_description">Το CMF LangCompat είναι ένα ανεπίσημο, αποκλειστικά τοπικό επίπεδο συμβατότητας Android που βελτιώνει μη υποστηριζόμενους χαρακτήρες γλώσσας και emoji με ρολόγια CMF και Nothing X. Η αρχική υποστήριξη αφορά ελληνικό κείμενο και το CMF Watch 3 Pro.</string>
+    <string name="unofficial_disclaimer">Ανεπίσημο έργο. Δεν συνδέεται με τη Nothing ή τη CMF.</string>
+    <string name="local_only_detail">Όλη η επεξεργασία γίνεται τοπικά. Η εφαρμογή δεν ζητά πρόσβαση στο δίκτυο.</string>
+    <string name="nothing_x_role">Το Nothing X παραμένει η μοναδική εφαρμογή διαχείρισης ρολογιού. Το CMF LangCompat δεν συνδέεται απευθείας με το ρολόι.</string>
+    <string name="tested_target">Αρχικός δοκιμασμένος στόχος: CMF Watch 3 Pro. Αρχική λειτουργία γλωσσικής συμβατότητας: Ελληνικά.</string>
+</resources>

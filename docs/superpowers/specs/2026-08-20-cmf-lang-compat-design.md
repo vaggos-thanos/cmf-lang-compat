@@ -1,8 +1,10 @@
-# CMF Greek Fix Design
+# CMF LangCompat Design
 
 ## Purpose and boundaries
 
-CMF Greek Fix is an unofficial, entirely local Android compatibility layer for CMF Watch 3 Pro users who keep Nothing X as the sole watch-management application. It converts Greek notification text and selected contact names into readable Latin text and sanitizes emoji that the watch might not render.
+CMF LangCompat is an unofficial, local-only Android compatibility layer that improves unsupported language characters and emoji when using CMF watches with Nothing X. Initial support targets Greek text and CMF Watch 3 Pro.
+
+CMF LangCompat is not affiliated with Nothing or CMF. All processing happens locally, the app has no network access, and Nothing X remains the sole watch-management application. CMF LangCompat does not connect directly to the watch. The initial tested target is CMF Watch 3 Pro, and the initial supported language compatibility feature is Greek; no other device or language support is claimed until tested.
 
 The app does not connect to Bluetooth, modify or automate Nothing X, replace source notifications, alter original contacts, use root, access the network, collect analytics, or persist private notification/contact content. It must not declare `INTERNET`.
 
@@ -25,9 +27,11 @@ The Gradle Kotlin DSL project has two modules:
 
 Within `:app`, code is organized by focused features (`notification`, `contacts`, `settings`, `permissions`, `diagnostics`, and `ui`) rather than additional Gradle modules. Domain models and interfaces remain small enough to test independently.
 
-The application ID is `com.cmfgreekfix.app`, `minSdk` is 26, and compile/target SDK use the latest stable installed platform that the Android Gradle Plugin supports. The inspected environment contains platforms 34, 35, and 36 and build tools 34.0.0 and 35.0.0; exact selected versions are locked during project setup and documented in the README.
+The repository/project name is `cmf-lang-compat`. The application ID is `dev.vaggos.cmflangcompat`, the Android root namespace is `dev.vaggos.cmflangcompat`, the platform-independent module namespace is `dev.vaggos.cmflangcompat.text`, and `minSdk` is 26. Compile/target SDK use the latest stable installed platform that the Android Gradle Plugin supports. The inspected environment contains platforms 34, 35, and 36 and build tools 34.0.0 and 35.0.0; exact selected versions are locked during project setup and documented in the README.
 
-## Text-processing pipeline
+## Text compatibility pipeline
+
+`TextProcessor` is the language-neutral processing-stage interface. `TextCompatibilityPipeline` composes ordered `TextProcessor` stages. Notification and contact compatibility depend only on this generic pipeline contract; neither subsystem depends directly on `GreekTransliterator`. Greek transliteration is the first language-specific stage and `EmojiSanitizer` is language-independent. This boundary permits future tested language processors without restructuring the Android features, but no other language is implemented now.
 
 Every notification field follows one deterministic pipeline:
 
@@ -44,7 +48,7 @@ Contact names use Greek transliteration but do not need emoji sanitization unles
 
 ### Greek transliteration
 
-`Transliterator` exposes `fun transliterate(input: String): String`. `GreekTransliterator` supports `READABLE` (default) and `LITERAL` modes.
+`GreekTransliterator` implements `TextProcessor` and supports `GreekTransliterationMode.READABLE` (default) and `GreekTransliterationMode.LITERAL` modes.
 
 Greek detection recognizes modern characters in Greek and Coptic and Greek Extended blocks, including tonos, dialytika, combined marks, and final sigma. Unicode normalization is applied only to Greek spans being transliterated. Non-Greek spans—including URLs, numbers, Latin text, punctuation, combining sequences, and emoji—remain byte-for-byte equivalent unless a later emoji policy changes an emoji sequence.
 
@@ -95,7 +99,7 @@ Whitespace cleanup is edit-local: it records the range changed by each removed/r
 
 ## Notification processing
 
-`GreekFixNotificationListenerService` receives posted and removed notifications but never cancels, modifies, replaces, opens, or otherwise interferes with a source notification. It immediately ignores the app's own package to prevent recursion.
+`LangCompatNotificationListenerService` receives posted and removed notifications but never cancels, modifies, replaces, opens, or otherwise interferes with a source notification. It immediately ignores the app's own package to prevent recursion.
 
 ### Parsing and filtering
 
@@ -103,7 +107,7 @@ Whitespace cleanup is edit-local: it records the range changed by each removed/r
 
 `NotificationFilter` requires the master switch and a selected source package. By default it skips own-package, ongoing foreground service, media, navigation, progress, call, and alarm categories. An advanced setting permits otherwise skipped categories. English-only notifications with no sanitizable emoji are skipped; Greek or policy-relevant emoji content is processed.
 
-The app-selection screen enumerates launcher-visible packages plus packages observed by the notification listener, supports search, enable/disable all, and per-app toggles, and permanently excludes CMF Greek Fix itself. The manifest uses scoped package-visibility `<queries>` for launcher activities and never requests `QUERY_ALL_PACKAGES`.
+The app-selection screen enumerates launcher-visible packages plus packages observed by the notification listener, supports search, enable/disable all, and per-app toggles, and permanently excludes CMF LangCompat itself. The manifest uses scoped package-visibility `<queries>` for launcher activities and never requests `QUERY_ALL_PACKAGES`.
 
 ### Stable clone identity and lifecycle
 
@@ -123,7 +127,7 @@ Contacts functionality is disabled until the user explicitly enables it and gran
 
 `ContactMirrorManager` creates a separate local raw contact containing only structured/transliterated name data, all relevant phone numbers, and practical phone labels. It never writes to or deletes an original contact and never copies notes, addresses, birthdays, photos, or unrelated metadata.
 
-Room stores identifier-only `ContactMirrorMapping` rows keyed durably by original `Contacts.LOOKUP_KEY`, with last-resolved aggregate contact ID, mirror raw-contact ID/contact ID, and sync metadata but no names or phone numbers. Reconciliation resolves the current aggregate ID from the lookup key because numeric IDs can change after aggregation or synchronization. A visible `CMF Greek Fix` contacts group is created only where a writable compatible account/group arrangement supports it cleanly; mapping correctness never depends on the group or a visible name prefix.
+Room stores identifier-only `ContactMirrorMapping` rows keyed durably by original `Contacts.LOOKUP_KEY`, with last-resolved aggregate contact ID, mirror raw-contact ID/contact ID, and sync metadata but no names or phone numbers. Reconciliation resolves the current aggregate ID from the lookup key because numeric IDs can change after aggregation or synchronization. A visible `CMF LangCompat` contacts group is created only where a writable compatible account/group arrangement supports it cleanly; mapping correctness never depends on the group or a visible name prefix.
 
 Mirror raw-contact creation accommodates API-level local-account differences without an `AccountAuthenticator`. On API 30+ it uses the official `RawContacts.getLocalAccountName(context)` and `getLocalAccountType(context)` values where available. On API 26–29 it inserts a compatible null-account local raw contact and verifies provider acceptance/result identity.
 
